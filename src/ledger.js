@@ -1,12 +1,59 @@
+import { AbacusRig } from "./abacus.js";
+
 export class LedgerObjective {
-  constructor(abacusRigs, timeLimit = 60) {
+  constructor(abacusRigs, timeLimit = 90) {
     this.abacusRigs = abacusRigs;
     this.timeLimit = timeLimit;
     this.timeRemaining = timeLimit;
     this.state = "active"; // "active" | "balanced" | "locked"
     this.level = 1;
 
-    this.generateTargets();
+    this.setupLevel(1, 960, 540);
+  }
+
+  setupLevel(level, width = 960, height = 540) {
+    this.level = level;
+    this.abacusRigs.length = 0;
+
+    if (level === 1) {
+      // Easy Tutorial: 1 abacus rig, 3 simple columns, 4 beads each, generous 90s timer
+      this.timeLimit = 90;
+      const rig = new AbacusRig({
+        x: 130,
+        y: height * 0.5,
+        title: "TUTORIAL ABACUS",
+        columns: 3,
+        beadsPerColumn: 4,
+        accentColor: "#38bdf8",
+      });
+      // Simple balancing challenge: only 1-2 beads away from target
+      rig.targetSums = [2, 4, 4];
+      this.abacusRigs.push(rig);
+    } else {
+      this.timeLimit = 60;
+      this.abacusRigs.push(
+        new AbacusRig({
+          x: 110,
+          y: height * 0.5,
+          title: "CARBON-14 ABACUS",
+          columns: 4,
+          beadsPerColumn: 5,
+          accentColor: "#38bdf8",
+        }),
+        new AbacusRig({
+          x: width - 110,
+          y: height * 0.5,
+          title: "COBALT-60 ABACUS",
+          columns: 4,
+          beadsPerColumn: 5,
+          accentColor: "#a855f7",
+        })
+      );
+      this.generateTargets();
+    }
+
+    this.timeRemaining = this.timeLimit;
+    this.state = "active";
   }
 
   generateTargets() {
@@ -23,13 +70,11 @@ export class LedgerObjective {
     }
   }
 
-  update(dt, input) {
+  update(dt, input, width, height) {
     if (this.state !== "active") {
       if (input.wasKeyPressed("KeyN") || input.pointer.justPressed) {
-        if (this.state === "balanced") {
-          this.level += 1;
-        }
-        this.generateTargets();
+        const nextLevel = this.state === "balanced" ? this.level + 1 : this.level;
+        this.setupLevel(nextLevel, width, height);
         return true;
       }
       return false;
@@ -75,7 +120,11 @@ export class LedgerObjective {
     ctx.fillStyle = "#fde68a";
     ctx.font = "bold 11px Georgia, serif";
     ctx.textAlign = "left";
-    ctx.fillText(`LEDGER #${this.level}`, bx + 12, by + 17);
+    ctx.fillText(
+      this.level === 1 ? "LEDGER #1 (TUTORIAL)" : `LEDGER #${this.level}`,
+      bx + 12,
+      by + 17
+    );
 
     const secs = Math.ceil(this.timeRemaining);
     ctx.fillStyle =

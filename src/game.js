@@ -1,7 +1,6 @@
 import { InputHandler } from "./input.js";
 import { CyclotronLab } from "./cyclotron.js";
 import { Player } from "./player.js";
-import { AbacusRig } from "./abacus.js";
 import { LedgerObjective } from "./ledger.js";
 import { GameHUD } from "./hud.js";
 
@@ -11,26 +10,10 @@ export class Game {
     this.ctx = canvas.getContext("2d");
     this.input = new InputHandler(canvas);
     this.cyclotron = new CyclotronLab();
-    this.player = new Player(this.width * 0.2, this.height * 0.5);
-    this.abacusRigs = [
-      new AbacusRig({
-        x: 110,
-        y: this.height * 0.5,
-        title: "CARBON-14 ABACUS",
-        columns: 4,
-        beadsPerColumn: 5,
-        accentColor: "#38bdf8",
-      }),
-      new AbacusRig({
-        x: this.width - 110,
-        y: this.height * 0.5,
-        title: "COBALT-60 ABACUS",
-        columns: 4,
-        beadsPerColumn: 5,
-        accentColor: "#a855f7",
-      }),
-    ];
-    this.ledger = new LedgerObjective(this.abacusRigs, 60);
+    this.player = new Player(this.width * 0.25, this.height * 0.5);
+    this.abacusRigs = [];
+    this.ledger = new LedgerObjective(this.abacusRigs, 90);
+    this.ledger.setupLevel(1, this.width, this.height);
     this.hud = new GameHUD();
 
     this.width = 960;
@@ -99,7 +82,7 @@ export class Game {
 
   update(dt) {
     this.elapsedTime += dt;
-    let clickConsumed = this.ledger.update(dt, this.input);
+    let clickConsumed = this.ledger.update(dt, this.input, this.width, this.height);
     let isHovering = false;
 
     if (this.ledger.state === "active") {
