@@ -9,9 +9,10 @@ export class Player {
     this.animTime = 0;
     this.moveBlend = 0;
     this.isChanneling = false;
+    this.moveTarget = null;
   }
 
-  update(dt, input, width, height) {
+  update(dt, input, width, height, clickConsumed = false) {
     this.animTime += dt;
 
     let moveX = 0;
@@ -21,10 +22,31 @@ export class Player {
     if (input.isKeyDown("KeyW") || input.isKeyDown("ArrowUp")) moveY -= 1;
     if (input.isKeyDown("KeyS") || input.isKeyDown("ArrowDown")) moveY += 1;
 
-    if (moveX !== 0 && moveY !== 0) {
+    if (moveX !== 0 || moveY !== 0) {
+      this.moveTarget = null;
       const inv = 1 / Math.SQRT2;
-      moveX *= inv;
-      moveY *= inv;
+      if (moveX !== 0 && moveY !== 0) {
+        moveX *= inv;
+        moveY *= inv;
+      }
+    } else if (input.pointer.justPressed && !clickConsumed) {
+      const margin = 36;
+      this.moveTarget = {
+        x: Math.max(margin, Math.min(width - margin, input.pointer.x)),
+        y: Math.max(margin, Math.min(height - margin, input.pointer.y)),
+      };
+    }
+
+    if (this.moveTarget) {
+      const dx = this.moveTarget.x - this.x;
+      const dy = this.moveTarget.y - this.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 6) {
+        this.moveTarget = null;
+      } else {
+        moveX = dx / dist;
+        moveY = dy / dist;
+      }
     }
 
     if (moveX !== 0) {
@@ -53,6 +75,16 @@ export class Player {
   }
 
   render(ctx) {
+    if (this.moveTarget) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(this.moveTarget.x, this.moveTarget.y, 8 + Math.sin(this.animTime * 8) * 2, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     const bob =
       Math.sin(this.animTime * 3.2) * 2.2 * (1 - this.moveBlend) +
       Math.sin(this.animTime * 11) * 3.0 * this.moveBlend;

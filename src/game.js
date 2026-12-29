@@ -76,8 +76,10 @@ export class Game {
 
   update(dt) {
     this.elapsedTime += dt;
-    this.cyclotron.update(dt, this.input);
-    this.player.update(dt, this.input, this.width, this.height);
+    const clickConsumed = this.cyclotron.update(dt, this.input, this.width, this.height, this.player);
+    this.player.update(dt, this.input, this.width, this.height, clickConsumed);
+    this.canvas.style.cursor = this.cyclotron.hoveredTarget ? "pointer" : "default";
+    this.input.endFrame();
   }
 
   render() {

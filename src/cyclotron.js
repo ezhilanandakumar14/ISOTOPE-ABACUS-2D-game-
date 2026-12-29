@@ -5,6 +5,14 @@ export class CyclotronLab {
     this.targetPressure = 0.42;
     this.particles = [];
     this.runes = ["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᚾ", "ᛁ", "ᛃ"];
+    this.pillars = [
+      { id: 0, overcharged: false, pulse: 0 },
+      { id: 1, overcharged: false, pulse: 0 },
+      { id: 2, overcharged: false, pulse: 0 },
+      { id: 3, overcharged: false, pulse: 0 },
+    ];
+    this.hoveredTarget = null; // { type: 'pillar' | 'gauge', id?: number }
+    this.nearbyTarget = null;  // { type: 'pillar' | 'gauge', id?: number, x: number, y: number }
 
     this._initParticles(48);
   }
@@ -25,21 +33,96 @@ export class CyclotronLab {
     }
   }
 
-  update(dt, input) {
+  update(dt, input, width, height, player) {
     this.time += dt;
 
-    // Interactive boost: hold Space or pointer down to charge the cyclotron
-    const isCharging =
-      input.isKeyDown("Space") || input.pointer.isDown;
+    const cx = width / 2;
+    const cy = height / 2;
+    const baseRadius = Math.min(width, height) * 0.36;
+    const pillarDist = baseRadius * 1.32;
+    const gaugeRadius = baseRadius * 0.34;
+
+    // Detect mouse hover over gauge or pillars
+    this.hoveredTarget = null;
+    if (Math.hypot(input.pointer.x - cx, input.pointer.y - cy) <= gaugeRadius + 8) {
+      this.hoveredTarget = { type: "gauge" };
+    } else {
+      for (let i = 0; i < this.pillars.length; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        const px = cx + Math.cos(a) * pillarDist;
+        const py = cy + Math.sin(a) * pillarDist;
+        if (Math.hypot(input.pointer.x - px, input.pointer.y - py) <= 22) {
+          this.hoveredTarget = { type: "pillar", id: i };
+          break;
+        }
+      }
+    }
+
+    // Detect nearest interactive object to player for keyboard [E] / [Enter]
+    this.nearbyTarget = null;
+    if (player) {
+      let bestDist = 72;
+      const distGauge = Math.hypot(player.x - cx, player.y - cy);
+      if (distGauge < gaugeRadius + 46 && distGauge < bestDist + gaugeRadius) {
+        this.nearbyTarget = { type: "gauge", x: cx, y: cy - gaugeRadius - 18 };
+        bestDist = distGauge;
+      }
+      for (let i = 0; i < this.pillars.length; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        const px = cx + Math.cos(a) * pillarDist;
+        const py = cy + Math.sin(a) * pillarDist;
+        const d = Math.hypot(player.x - px, player.y - py);
+        if (d < 64 && d < bestDist) {
+          bestDist = d;
+          this.nearbyTarget = { type: "pillar", id: i, x: px, y: py - 26 };
+        }
+      }
+    }
+
+    // Handle click interaction on hovered object
+    let consumedClick = false;
+    if (input.pointer.justPressed && this.hoveredTarget) {
+      this._triggerInteraction(this.hoveredTarget);
+      consumedClick = true;
+    }
+
+    // Handle keyboard [E] or [Enter] interaction on nearby object
+    if ((input.wasKeyPressed("KeyE") || input.wasKeyPressed("Enter")) && this.nearbyTarget) {
+      this._triggerInteraction(this.nearbyTarget);
+    }
+
+    // Update pillar pulse animations
+    let overchargedCount = 0;
+    for (const p of this.pillars) {
+      if (p.overcharged) overchargedCount++;
+      p.pulse = Math.max(0, p.pulse - dt * 2.5);
+    }
+
+    // Interactive boost: hold Space to charge, plus bonus from overcharged pillars
+    const isCharging = input.isKeyDown("Space");
+    const pillarBonus = overchargedCount * 0.1;
     this.targetPressure = isCharging
-      ? 0.86 + Math.sin(this.time * 5) * 0.06
-      : 0.42 + Math.sin(this.time * 1.3) * 0.08;
+      ? Math.min(1, 0.82 + pillarBonus * 0.4 + Math.sin(this.time * 5) * 0.05)
+      : Math.min(1, 0.35 + pillarBonus + Math.sin(this.time * 1.3) * 0.06);
 
     this.pressure += (this.targetPressure - this.pressure) * Math.min(1, dt * 3.5);
 
     const speedMultiplier = 0.7 + this.pressure * 2.2;
     for (const p of this.particles) {
       p.angle += p.speed * speedMultiplier * dt;
+    }
+
+    return consumedClick;
+  }
+
+  _triggerInteraction(target) {
+    if (target.type === "pillar") {
+      const pillar = this.pillars[target.id];
+      pillar.overcharged = !pillar.overcharged;
+      pillar.pulse = 1;
+    } else if (target.type === "gauge") {
+      // Vent / surge pressure
+      this.pressure = this.pressure > 0.65 ? 0.25 : 0.92;
     }
   }
 
@@ -88,10 +171,16 @@ export class CyclotronLab {
       const px = cx + Math.cos(a) * pillarDist;
       const py = cy + Math.sin(a) * pillarDist;
 
+      const pillar = this.pillars[i];
+      const isHovered = this.hoveredTarget?.type === "pillar" && this.hoveredTarget.id === i;
+      const coilColor = pillar.overcharged ? "#f472b6" : "#38bdf8";
+
       // Energy tether to outer ring
       ctx.save();
-      ctx.strokeStyle = `rgba(56, 189, 248, ${0.18 + this.pressure * 0.25})`;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = pillar.overcharged
+        ? `rgba(244, 114, 182, ${0.35 + this.pressure * 0.35})`
+        : `rgba(56, 189, 248, ${0.18 + this.pressure * 0.25})`;
+      ctx.lineWidth = pillar.overcharged ? 2.5 : 2;
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
       ctx.moveTo(px, py);
@@ -99,20 +188,44 @@ export class CyclotronLab {
       ctx.stroke();
       ctx.restore();
 
+      // Pulse wave on interaction
+      if (pillar.pulse > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, 16 + (1 - pillar.pulse) * 22, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(244, 114, 182, ${pillar.pulse * 0.8})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Hover reticle
+      if (isHovered) {
+        ctx.beginPath();
+        ctx.arc(px, py, 20, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
       // Pillar housing
       ctx.beginPath();
       ctx.arc(px, py, 14, 0, Math.PI * 2);
       ctx.fillStyle = "#1e293b";
       ctx.fill();
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = "#b45309";
+      ctx.strokeStyle = pillar.overcharged ? "#f472b6" : "#b45309";
       ctx.stroke();
 
       // Glowing coil core
+      ctx.save();
+      ctx.shadowColor = coilColor;
+      ctx.shadowBlur = pillar.overcharged ? 14 : 6;
       ctx.beginPath();
-      ctx.arc(px, py, 5, 0, Math.PI * 2);
-      ctx.fillStyle = "#38bdf8";
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = coilColor;
       ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -269,6 +382,31 @@ export class CyclotronLab {
   }
 
   _renderHud(ctx, width, height) {
+    if (this.nearbyTarget) {
+      const label = this.nearbyTarget.type === "pillar" ? "[E] Toggle Coil" : "[E] Vent / Surge";
+      ctx.save();
+      ctx.font = "bold 12px system-ui, sans-serif";
+      const textWidth = ctx.measureText(label).width;
+      const boxW = textWidth + 16;
+      const boxH = 22;
+      const bx = this.nearbyTarget.x - boxW / 2;
+      const by = this.nearbyTarget.y - boxH / 2;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, this.nearbyTarget.x, this.nearbyTarget.y + 0.5);
+      ctx.restore();
+    }
+
     ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
     ctx.font = "bold 16px Georgia, serif";
     ctx.textAlign = "left";
@@ -276,6 +414,6 @@ export class CyclotronLab {
 
     ctx.fillStyle = "rgba(148, 163, 184, 0.75)";
     ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText("Hold SPACE or CLICK to charge containment rings", 20, height - 18);
+    ctx.fillText("WASD / Click: Move  |  Click / E: Interact  |  Space: Charge", 20, height - 18);
   }
 }
