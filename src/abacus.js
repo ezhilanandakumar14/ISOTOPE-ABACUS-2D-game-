@@ -181,6 +181,19 @@ export class AbacusRig {
     }
   }
 
+  applyNaturalDecay() {
+    const activeCols = [];
+    for (let c = 0; c < this.columns; c++) {
+      if (this.rods[c].some((b) => b.isUp)) {
+        activeCols.push(c);
+      }
+    }
+    if (activeCols.length === 0) return;
+
+    const col = activeCols[Math.floor(Math.random() * activeCols.length)];
+    this.slideColumnBead(col, false);
+  }
+
   stepHalfLife() {
     // Shift each column's active count to half of the previous, or reset if depleted
     let totalUp = 0;

@@ -13,6 +13,10 @@ export class CyclotronLab {
     ];
     this.hoveredTarget = null; // { type: 'pillar' | 'gauge', id?: number }
     this.nearbyTarget = null;  // { type: 'pillar' | 'gauge', id?: number, x: number, y: number }
+    this.decayTimer = 0;
+    this.decayInterval = 12; // seconds per half-life decay pulse
+    this.decayWave = 0;
+    this.decayTriggered = false;
 
     this._initParticles(48);
   }
@@ -29,6 +33,7 @@ export class CyclotronLab {
         size: 2 + Math.random() * 3,
         color: colors[i % colors.length],
         pulseOffset: Math.random() * Math.PI * 2,
+        energy: 1.0,
       });
     }
   }
@@ -110,7 +115,21 @@ export class CyclotronLab {
     const speedMultiplier = 0.7 + this.pressure * 2.2;
     for (const p of this.particles) {
       p.angle += p.speed * speedMultiplier * dt;
+      p.energy = Math.max(0.35, Math.min(1.0, p.energy + (isCharging ? 0.35 : -0.04) * dt));
     }
+
+    // Half-life decay cycle (faster at higher pressure)
+    this.decayTriggered = false;
+    this.decayTimer += dt * (0.75 + this.pressure * 0.75);
+    if (this.decayTimer >= this.decayInterval) {
+      this.decayTimer -= this.decayInterval;
+      this.decayWave = 1;
+      this.decayTriggered = true;
+      for (const p of this.particles) {
+        p.energy = Math.max(0.35, p.energy * 0.65);
+      }
+    }
+    this.decayWave = Math.max(0, this.decayWave - dt * 1.4);
 
     return consumedClick;
   }
@@ -285,11 +304,22 @@ export class CyclotronLab {
 
       ctx.save();
       ctx.shadowColor = p.color;
-      ctx.shadowBlur = 12 + this.pressure * 10;
+      ctx.shadowBlur = (12 + this.pressure * 10) * p.energy;
+      ctx.globalAlpha = 0.45 + 0.55 * p.energy;
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(px, py, p.size * pulse, 0, Math.PI * 2);
+      ctx.arc(px, py, p.size * pulse * (0.65 + 0.35 * p.energy), 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    if (this.decayWave > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseRadius * (1.25 - this.decayWave * 0.9), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(250, 204, 21, ${this.decayWave * 0.55})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
       ctx.restore();
     }
   }

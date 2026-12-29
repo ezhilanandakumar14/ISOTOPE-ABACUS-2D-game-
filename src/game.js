@@ -117,6 +117,12 @@ export class Game {
       this.cyclotron.update(dt, this.input, this.width, this.height, this.player);
     }
 
+    if (this.cyclotron.decayTriggered && this.ledger.state === "active") {
+      for (const rig of this.abacusRigs) {
+        rig.applyNaturalDecay();
+      }
+    }
+
     if (this.cyclotron.hoveredTarget) {
       isHovering = true;
     }
