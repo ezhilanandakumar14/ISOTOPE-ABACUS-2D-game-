@@ -10,7 +10,8 @@ export class AbacusRig {
     this.width = columns * 34 + 28;
     this.height = 148;
     this.hoveredBead = null; // { col, idx }
-    this.draggedBead = null; // { col, idx, startY }
+    this.draggedBead = null; // { col, idx, startY, moved }
+    this.selectedCol = 0;
     this.isPlayerNearby = false;
 
     this.rods = [];
@@ -54,12 +55,24 @@ export class AbacusRig {
   update(dt, input, player) {
     let consumedClick = false;
 
-    // Check player proximity for [E] half-life step
+    // Check player proximity for keyboard bead-sliding & half-life step
     this.isPlayerNearby = false;
     if (player) {
       const dist = Math.hypot(player.x - this.x, player.y - this.y);
       if (dist < Math.max(this.width, this.height) * 0.72) {
         this.isPlayerNearby = true;
+        if (input.wasKeyPressed("KeyQ") || input.wasKeyPressed("BracketRight")) {
+          this.selectedCol = (this.selectedCol + 1) % this.columns;
+        }
+        if (input.wasKeyPressed("BracketLeft")) {
+          this.selectedCol = (this.selectedCol - 1 + this.columns) % this.columns;
+        }
+        if (input.wasKeyPressed("KeyR") || input.wasKeyPressed("PageUp")) {
+          this.slideColumnBead(this.selectedCol, true);
+        }
+        if (input.wasKeyPressed("KeyF") || input.wasKeyPressed("PageDown")) {
+          this.slideColumnBead(this.selectedCol, false);
+        }
         if (input.wasKeyPressed("KeyE") || input.wasKeyPressed("Enter")) {
           this.stepHalfLife();
         }
@@ -72,12 +85,20 @@ export class AbacusRig {
       const bead = this.rods[col][idx];
       const minY = this.y - 44;
       const maxY = this.y + 44;
+      if (Math.abs(input.pointer.y - this.draggedBead.startY) > 4) {
+        this.draggedBead.moved = true;
+      }
       bead.targetY = Math.max(minY, Math.min(maxY, input.pointer.y));
       bead.yOffset += (bead.targetY - bead.yOffset) * Math.min(1, dt * 24);
 
       if (input.pointer.justReleased || !input.pointer.isDown) {
-        bead.isUp = bead.yOffset < this.y;
+        if (this.draggedBead.moved) {
+          bead.isUp = bead.yOffset < this.y;
+        } else {
+          bead.isUp = !bead.isUp;
+        }
         bead.targetY = this._getSlotY(idx, bead.isUp);
+        bead.glow = 1;
         this.draggedBead = null;
       }
       consumedClick = true;
@@ -98,11 +119,8 @@ export class AbacusRig {
 
       if (input.pointer.justPressed && this.hoveredBead) {
         const { col, idx } = this.hoveredBead;
-        const bead = this.rods[col][idx];
-        bead.isUp = !bead.isUp;
-        bead.targetY = this._getSlotY(idx, bead.isUp);
-        bead.glow = 1;
-        this.draggedBead = { col, idx };
+        this.selectedCol = col;
+        this.draggedBead = { col, idx, startY: input.pointer.y, moved: false };
         consumedClick = true;
       }
     }
@@ -119,6 +137,31 @@ export class AbacusRig {
     }
 
     return consumedClick;
+  }
+
+  slideColumnBead(col, moveUp) {
+    const rod = this.rods[col];
+    if (!rod) return;
+
+    if (moveUp) {
+      for (let b = 0; b < this.beadsPerColumn; b++) {
+        if (!rod[b].isUp) {
+          rod[b].isUp = true;
+          rod[b].targetY = this._getSlotY(b, true);
+          rod[b].glow = 1;
+          break;
+        }
+      }
+    } else {
+      for (let b = this.beadsPerColumn - 1; b >= 0; b--) {
+        if (rod[b].isUp) {
+          rod[b].isUp = false;
+          rod[b].targetY = this._getSlotY(b, false);
+          rod[b].glow = 1;
+          break;
+        }
+      }
+    }
   }
 
   stepHalfLife() {
@@ -179,8 +222,9 @@ export class AbacusRig {
       const rx = this._getColumnX(c);
 
       // Vertical brass rod
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 2.5;
+      const isSelectedCol = this.isPlayerNearby && this.selectedCol === c;
+      ctx.strokeStyle = isSelectedCol ? "#facc15" : "#64748b";
+      ctx.lineWidth = isSelectedCol ? 3 : 2.5;
       ctx.beginPath();
       ctx.moveTo(rx, top + 14);
       ctx.lineTo(rx, top + this.height - 22);
@@ -227,7 +271,7 @@ export class AbacusRig {
 
     // Proximity [E] prompt
     if (this.isPlayerNearby) {
-      const label = "[E] Step Half-Life";
+      const label = "[Q] Col  [R/F] Slide  [E] Half-Life";
       ctx.font = "bold 11px system-ui, sans-serif";
       const w = ctx.measureText(label).width + 14;
       const py = top + this.height + 16;
