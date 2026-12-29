@@ -44,6 +44,32 @@ export class GameHUD {
     ctx.fillStyle = pColor;
     ctx.fillText(`PRESSURE: ${pct}% (${pZone})`, 24, 70);
 
+    // Level 1 Tutorial Instructions
+    if (ledger.level === 1 && ledger.state === "active") {
+      const tutW = 280;
+      const tutH = 82;
+      const tx = width - tutW - 20;
+      const ty = 70;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tutW, tutH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.fillText("TUTORIAL GUIDE", tx + 12, ty + 18);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillText("• Beads: Click/drag or [Q] + [R/F] nearby", tx + 12, ty + 36);
+      ctx.fillText("• Balance: Match each column's sum/target", tx + 12, ty + 53);
+      ctx.fillText("• Gauge: Click center or [E] to vent pressure", tx + 12, ty + 70);
+    }
+
     // Bottom-center: Compact Column Sums vs Target Values for both rigs
     const summaryW = 420;
     const summaryH = 44;
