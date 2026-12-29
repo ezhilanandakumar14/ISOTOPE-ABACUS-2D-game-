@@ -1,10 +1,12 @@
 import { InputHandler } from "./input.js";
+import { CyclotronLab } from "./cyclotron.js";
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.input = new InputHandler(canvas);
+    this.cyclotron = new CyclotronLab();
 
     this.width = 960;
     this.height = 540;
@@ -72,51 +74,12 @@ export class Game {
 
   update(dt) {
     this.elapsedTime += dt;
+    this.cyclotron.update(dt, this.input);
   }
 
   render() {
-    const { ctx, width, height, elapsedTime } = this;
-
+    const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
-
-    // Subtle background grid
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
-    ctx.lineWidth = 1;
-    const gridSize = 40;
-    for (let x = 0; x <= width; x += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= height; y += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
-
-    // Center title & animated nucleus indicator
-    const cx = width / 2;
-    const cy = height / 2;
-    const pulse = 1 + Math.sin(elapsedTime * 3) * 0.08;
-
-    ctx.save();
-    ctx.translate(cx, cy - 30);
-    ctx.scale(pulse, pulse);
-    ctx.beginPath();
-    ctx.arc(0, 0, 24, 0, Math.PI * 2);
-    ctx.fillStyle = "#38bdf8";
-    ctx.fill();
-    ctx.restore();
-
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 28px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("ISOTOPE ABACUS", cx, cy + 36);
-
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "14px system-ui, sans-serif";
-    ctx.fillText("Canvas & Game Loop Initialized", cx, cy + 64);
+    this.cyclotron.render(ctx, width, height);
   }
 }
