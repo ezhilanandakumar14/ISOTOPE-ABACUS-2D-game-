@@ -280,12 +280,14 @@ export class AbacusRig {
         ctx.restore();
       }
 
-      // Column sum readout
+      // Column sum & target readout
       const colSum = this.columnSums[c] ?? activeCount;
-      ctx.fillStyle = "#94a3b8";
+      const target = this.targetSums?.[c];
+      const isBalanced = target !== undefined && colSum === target;
+      ctx.fillStyle = isBalanced ? "#4ade80" : "#94a3b8";
       ctx.font = "bold 10px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(`${colSum}`, rx, top + this.height - 8);
+      ctx.fillText(target !== undefined ? `${colSum}/${target}` : `${colSum}`, rx, top + this.height - 8);
     }
 
     // Proximity [E] prompt

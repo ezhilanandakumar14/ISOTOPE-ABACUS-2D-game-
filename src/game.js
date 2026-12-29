@@ -2,6 +2,7 @@ import { InputHandler } from "./input.js";
 import { CyclotronLab } from "./cyclotron.js";
 import { Player } from "./player.js";
 import { AbacusRig } from "./abacus.js";
+import { LedgerObjective } from "./ledger.js";
 
 export class Game {
   constructor(canvas) {
@@ -28,6 +29,7 @@ export class Game {
         accentColor: "#a855f7",
       }),
     ];
+    this.ledger = new LedgerObjective(this.abacusRigs, 60);
 
     this.width = 960;
     this.height = 540;
@@ -95,15 +97,17 @@ export class Game {
 
   update(dt) {
     this.elapsedTime += dt;
-    let clickConsumed = false;
+    let clickConsumed = this.ledger.update(dt, this.input);
     let isHovering = false;
 
-    for (const rig of this.abacusRigs) {
-      if (rig.update(dt, this.input, this.player)) {
-        clickConsumed = true;
-      }
-      if (rig.hoveredBead || rig.draggedBead) {
-        isHovering = true;
+    if (this.ledger.state === "active") {
+      for (const rig of this.abacusRigs) {
+        if (rig.update(dt, this.input, this.player)) {
+          clickConsumed = true;
+        }
+        if (rig.hoveredBead || rig.draggedBead) {
+          isHovering = true;
+        }
       }
     }
 
@@ -130,5 +134,6 @@ export class Game {
       rig.render(ctx);
     }
     this.player.render(ctx);
+    this.ledger.render(ctx, width, height);
   }
 }
