@@ -1,6 +1,7 @@
 import { InputHandler } from "./input.js";
 import { CyclotronLab } from "./cyclotron.js";
 import { Player } from "./player.js";
+import { AbacusRig } from "./abacus.js";
 
 export class Game {
   constructor(canvas) {
@@ -9,6 +10,24 @@ export class Game {
     this.input = new InputHandler(canvas);
     this.cyclotron = new CyclotronLab();
     this.player = new Player(this.width * 0.2, this.height * 0.5);
+    this.abacusRigs = [
+      new AbacusRig({
+        x: 110,
+        y: this.height * 0.5,
+        title: "CARBON-14 ABACUS",
+        columns: 4,
+        beadsPerColumn: 5,
+        accentColor: "#38bdf8",
+      }),
+      new AbacusRig({
+        x: this.width - 110,
+        y: this.height * 0.5,
+        title: "COBALT-60 ABACUS",
+        columns: 4,
+        beadsPerColumn: 5,
+        accentColor: "#a855f7",
+      }),
+    ];
 
     this.width = 960;
     this.height = 540;
@@ -76,9 +95,30 @@ export class Game {
 
   update(dt) {
     this.elapsedTime += dt;
-    const clickConsumed = this.cyclotron.update(dt, this.input, this.width, this.height, this.player);
+    let clickConsumed = false;
+    let isHovering = false;
+
+    for (const rig of this.abacusRigs) {
+      if (rig.update(dt, this.input, this.player)) {
+        clickConsumed = true;
+      }
+      if (rig.hoveredBead || rig.draggedBead) {
+        isHovering = true;
+      }
+    }
+
+    if (!clickConsumed) {
+      clickConsumed = this.cyclotron.update(dt, this.input, this.width, this.height, this.player);
+    } else {
+      this.cyclotron.update(dt, this.input, this.width, this.height, this.player);
+    }
+
+    if (this.cyclotron.hoveredTarget) {
+      isHovering = true;
+    }
+
     this.player.update(dt, this.input, this.width, this.height, clickConsumed);
-    this.canvas.style.cursor = this.cyclotron.hoveredTarget ? "pointer" : "default";
+    this.canvas.style.cursor = isHovering ? "pointer" : "default";
     this.input.endFrame();
   }
 
@@ -86,6 +126,9 @@ export class Game {
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
     this.cyclotron.render(ctx, width, height);
+    for (const rig of this.abacusRigs) {
+      rig.render(ctx);
+    }
     this.player.render(ctx);
   }
 }
