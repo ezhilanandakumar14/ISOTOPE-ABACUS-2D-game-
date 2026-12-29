@@ -3,6 +3,7 @@ import { CyclotronLab } from "./cyclotron.js";
 import { Player } from "./player.js";
 import { AbacusRig } from "./abacus.js";
 import { LedgerObjective } from "./ledger.js";
+import { GameHUD } from "./hud.js";
 
 export class Game {
   constructor(canvas) {
@@ -30,6 +31,7 @@ export class Game {
       }),
     ];
     this.ledger = new LedgerObjective(this.abacusRigs, 60);
+    this.hud = new GameHUD();
 
     this.width = 960;
     this.height = 540;
@@ -141,5 +143,10 @@ export class Game {
     }
     this.player.render(ctx);
     this.ledger.render(ctx, width, height);
+    this.hud.render(ctx, width, height, {
+      cyclotron: this.cyclotron,
+      abacusRigs: this.abacusRigs,
+      ledger: this.ledger,
+    });
   }
 }
