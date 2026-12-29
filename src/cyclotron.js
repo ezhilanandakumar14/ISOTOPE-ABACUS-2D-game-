@@ -17,6 +17,8 @@ export class CyclotronLab {
     this.decayInterval = 12; // seconds per half-life decay pulse
     this.decayWave = 0;
     this.decayTriggered = false;
+    this.obstacles = [];
+    this.obstacleSpawnTimer = 0;
 
     this._initParticles(48);
   }
@@ -34,6 +36,7 @@ export class CyclotronLab {
         color: colors[i % colors.length],
         pulseOffset: Math.random() * Math.PI * 2,
         energy: 1.0,
+        trail: [],
       });
     }
   }
@@ -110,9 +113,51 @@ export class CyclotronLab {
     this.pressure = Math.min(1, this.pressure + buildupRate * dt);
 
     const speedMultiplier = 0.7 + this.pressure * 2.2;
+    const ringRadii = [baseRadius * 0.93, baseRadius * 0.74, baseRadius * 0.52];
     for (const p of this.particles) {
       p.angle += p.speed * speedMultiplier * dt;
       p.energy = Math.max(0.35, Math.min(1.0, p.energy + (isCharging ? 0.35 : -0.04) * dt));
+
+      const r = ringRadii[p.ringIndex] + p.radiusOffset;
+      const px = cx + Math.cos(p.angle) * r;
+      const py = cy + Math.sin(p.angle) * r;
+      p.trail.push({ x: px, y: py, alpha: p.energy });
+      if (p.trail.length > 7) {
+        p.trail.shift();
+      }
+      for (const t of p.trail) {
+        t.alpha *= 0.84;
+      }
+    }
+
+    // Gradually spawn decaying-particle obstacles around the containment rings
+    this.obstacleSpawnTimer += dt * (0.6 + this.pressure);
+    if (this.obstacleSpawnTimer >= 5.5 && this.obstacles.length < 8) {
+      this.obstacleSpawnTimer = 0;
+      const ringIndex = Math.floor(Math.random() * 3);
+      const angle = Math.random() * Math.PI * 2;
+      this.obstacles.push({
+        ringIndex,
+        angle,
+        x: cx + Math.cos(angle) * ringRadii[ringIndex],
+        y: cy + Math.sin(angle) * ringRadii[ringIndex],
+        radius: 13,
+        life: 14,
+        maxLife: 14,
+        growth: 0,
+      });
+    }
+
+    // Update obstacles
+    for (let i = this.obstacles.length - 1; i >= 0; i--) {
+      const obs = this.obstacles[i];
+      obs.growth = Math.min(1, obs.growth + dt * 1.5);
+      obs.life -= dt;
+      obs.x = cx + Math.cos(obs.angle) * ringRadii[obs.ringIndex];
+      obs.y = cy + Math.sin(obs.angle) * ringRadii[obs.ringIndex];
+      if (obs.life <= 0) {
+        this.obstacles.splice(i, 1);
+      }
     }
 
     // Half-life decay cycle (faster at higher pressure)
@@ -299,6 +344,19 @@ export class CyclotronLab {
       const py = cy + Math.sin(p.angle) * r;
       const pulse = 0.75 + 0.25 * Math.sin(this.time * 5 + p.pulseOffset);
 
+      // Decaying particle trail
+      for (let i = 0; i < p.trail.length; i++) {
+        const t = p.trail[i];
+        const frac = (i + 1) / p.trail.length;
+        ctx.save();
+        ctx.globalAlpha = t.alpha * 0.45 * frac;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, p.size * frac * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.shadowColor = p.color;
       ctx.shadowBlur = (12 + this.pressure * 10) * p.energy;
@@ -306,6 +364,29 @@ export class CyclotronLab {
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(px, py, p.size * pulse * (0.65 + 0.35 * p.energy), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Render crystallized residue obstacles on containment rings
+    for (const obs of this.obstacles) {
+      const fade = Math.min(1, obs.life / 2) * obs.growth;
+      const r = obs.radius * fade;
+      ctx.save();
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.shadowColor = "#ef4444";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "rgba(127, 29, 29, 0.85)";
+      ctx.strokeStyle = "#f87171";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(obs.x, obs.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(obs.x, obs.y, r * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = "#fca5a5";
       ctx.fill();
       ctx.restore();
     }

@@ -127,7 +127,7 @@ export class Game {
       isHovering = true;
     }
 
-    this.player.update(dt, this.input, this.width, this.height, clickConsumed);
+    this.player.update(dt, this.input, this.width, this.height, clickConsumed, this.cyclotron.obstacles);
     this.canvas.style.cursor = isHovering ? "pointer" : "default";
     this.input.endFrame();
   }

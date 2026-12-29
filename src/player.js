@@ -12,7 +12,7 @@ export class Player {
     this.moveTarget = null;
   }
 
-  update(dt, input, width, height, clickConsumed = false) {
+  update(dt, input, width, height, clickConsumed = false, obstacles = []) {
     this.animTime += dt;
 
     let moveX = 0;
@@ -67,6 +67,22 @@ export class Player {
     const margin = 36;
     this.x = Math.max(margin, Math.min(width - margin, this.x));
     this.y = Math.max(margin, Math.min(height - margin, this.y));
+
+    // Smooth repulsion from containment ring obstacles
+    for (const obs of obstacles) {
+      if (obs.growth < 0.5) continue;
+      const dx = this.x - obs.x;
+      const dy = this.y - obs.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = obs.radius + 16;
+      if (dist > 0 && dist < minDist) {
+        const push = (minDist - dist) / minDist;
+        this.x += (dx / dist) * (minDist - dist);
+        this.y += (dy / dist) * (minDist - dist);
+        this.vx += (dx / dist) * push * 260;
+        this.vy += (dy / dist) * push * 260;
+      }
+    }
 
     const speedRatio = Math.min(1, Math.hypot(this.vx, this.vy) / this.speed);
     this.moveBlend += (speedRatio - this.moveBlend) * Math.min(1, dt * 10);
