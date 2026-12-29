@@ -15,6 +15,8 @@ export class AbacusRig {
     this.isPlayerNearby = false;
 
     this.rods = [];
+    this.columnSums = [];
+    this.totalValue = 0;
     this._initRods();
   }
 
@@ -36,6 +38,18 @@ export class AbacusRig {
       }
       this.rods.push(beads);
     }
+    this.recalculateSums();
+  }
+
+  recalculateSums() {
+    this.totalValue = 0;
+    this.columnSums = this.rods.map((rod, c) => {
+      const activeCount = rod.filter((b) => b.isUp).length;
+      const weight = Math.pow(2, c);
+      const colSum = activeCount * weight;
+      this.totalValue += colSum;
+      return colSum;
+    });
   }
 
   _getColumnX(col) {
@@ -100,6 +114,7 @@ export class AbacusRig {
         bead.targetY = this._getSlotY(idx, bead.isUp);
         bead.glow = 1;
         this.draggedBead = null;
+        this.recalculateSums();
       }
       consumedClick = true;
     } else {
@@ -149,6 +164,7 @@ export class AbacusRig {
           rod[b].isUp = true;
           rod[b].targetY = this._getSlotY(b, true);
           rod[b].glow = 1;
+          this.recalculateSums();
           break;
         }
       }
@@ -158,6 +174,7 @@ export class AbacusRig {
           rod[b].isUp = false;
           rod[b].targetY = this._getSlotY(b, false);
           rod[b].glow = 1;
+          this.recalculateSums();
           break;
         }
       }
@@ -186,6 +203,7 @@ export class AbacusRig {
         bead.glow = 1;
       }
     }
+    this.recalculateSums();
   }
 
   render(ctx) {
@@ -203,11 +221,11 @@ export class AbacusRig {
     ctx.fill();
     ctx.stroke();
 
-    // Top title plaque
+    // Top title plaque with live total
     ctx.fillStyle = "#fde68a";
     ctx.font = "bold 11px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText(this.title, this.x, top - 8);
+    ctx.fillText(`${this.title}  [Σ ${this.totalValue}]`, this.x, top - 8);
 
     // Center divider bar
     ctx.strokeStyle = "rgba(217, 119, 6, 0.45)";
@@ -262,11 +280,12 @@ export class AbacusRig {
         ctx.restore();
       }
 
-      // Column active count readout
+      // Column sum readout
+      const colSum = this.columnSums[c] ?? activeCount;
       ctx.fillStyle = "#94a3b8";
       ctx.font = "bold 10px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(`${activeCount}`, rx, top + this.height - 8);
+      ctx.fillText(`${colSum}`, rx, top + this.height - 8);
     }
 
     // Proximity [E] prompt
