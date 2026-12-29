@@ -103,14 +103,11 @@ export class CyclotronLab {
       p.pulse = Math.max(0, p.pulse - dt * 2.5);
     }
 
-    // Interactive boost: hold Space to charge, plus bonus from overcharged pillars
+    // Passive pressure buildup during gameplay + pillar/channeling boosts
     const isCharging = input.isKeyDown("Space");
-    const pillarBonus = overchargedCount * 0.1;
-    this.targetPressure = isCharging
-      ? Math.min(1, 0.82 + pillarBonus * 0.4 + Math.sin(this.time * 5) * 0.05)
-      : Math.min(1, 0.35 + pillarBonus + Math.sin(this.time * 1.3) * 0.06);
-
-    this.pressure += (this.targetPressure - this.pressure) * Math.min(1, dt * 3.5);
+    const pillarBonus = overchargedCount * 0.015;
+    const buildupRate = (isCharging ? 0.16 : 0.025) + pillarBonus;
+    this.pressure = Math.min(1, this.pressure + buildupRate * dt);
 
     const speedMultiplier = 0.7 + this.pressure * 2.2;
     for (const p of this.particles) {
@@ -325,8 +322,18 @@ export class CyclotronLab {
   }
 
   _renderCentralPressureGauge(ctx, cx, cy, radius) {
-    // Brass bezel
+    // Determine current zone: SAFE, WARNING, or CRITICAL
+    const isCritical = this.pressure >= 0.8;
+    const isWarning = this.pressure >= 0.55 && this.pressure < 0.8;
+    const zoneLabel = isCritical ? "CRITICAL" : isWarning ? "WARNING" : "SAFE";
+    const zoneColor = isCritical ? "#ef4444" : isWarning ? "#facc15" : "#2dd4bf";
+
+    // Brass bezel (pulses red in critical redline)
     ctx.save();
+    if (isCritical) {
+      ctx.shadowColor = "#ef4444";
+      ctx.shadowBlur = 14 + Math.sin(this.time * 10) * 8;
+    }
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 7, 0, Math.PI * 2);
     const bezelGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
@@ -402,12 +409,16 @@ export class CyclotronLab {
     ctx.fillStyle = "#f59e0b";
     ctx.fill();
 
-    // Readout
+    // Readout & Zone Status
     const psi = Math.round(this.pressure * 120);
     ctx.fillStyle = "#e2e8f0";
-    ctx.font = "bold 12px monospace";
+    ctx.font = "bold 11px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(`${psi} AETHER`, cx, cy + radius * 0.45);
+    ctx.fillText(`${psi} AETHER`, cx, cy + radius * 0.38);
+
+    ctx.fillStyle = zoneColor;
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.fillText(zoneLabel, cx, cy + radius * 0.62);
     ctx.restore();
   }
 
