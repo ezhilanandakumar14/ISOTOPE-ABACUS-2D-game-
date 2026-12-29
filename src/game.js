@@ -1,5 +1,6 @@
 import { InputHandler } from "./input.js";
 import { CyclotronLab } from "./cyclotron.js";
+import { Player } from "./player.js";
 
 export class Game {
   constructor(canvas) {
@@ -7,6 +8,7 @@ export class Game {
     this.ctx = canvas.getContext("2d");
     this.input = new InputHandler(canvas);
     this.cyclotron = new CyclotronLab();
+    this.player = new Player(this.width * 0.2, this.height * 0.5);
 
     this.width = 960;
     this.height = 540;
@@ -75,11 +77,13 @@ export class Game {
   update(dt) {
     this.elapsedTime += dt;
     this.cyclotron.update(dt, this.input);
+    this.player.update(dt, this.input, this.width, this.height);
   }
 
   render() {
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
     this.cyclotron.render(ctx, width, height);
+    this.player.render(ctx);
   }
 }
